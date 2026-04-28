@@ -1,0 +1,121 @@
+.wrapper {
+  animation: fadeInUp 0.6s ease-out;
+}
+
+/* Stats bar */
+.statsBar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+  flex-wrap: wrap;
+}
+
+.statsLeft {}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-2xl);
+  font-weight: 700;
+}
+
+.titleIcon {
+  font-size: var(--text-2xl);
+}
+
+.titleBadge {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  background: var(--color-primary-glow);
+  color: var(--color-primary-light);
+  padding: 2px 10px;
+  border-radius: var(--radius-full);
+  border: 1px solid rgba(124, 58, 237, 0.3);
+}
+
+.subtitle {
+  font-size: var(--text-sm);
+  color: var(--color-text-tertiary);
+  margin-top: var(--space-1);
+}
+
+.subtitle strong {
+  color: var(--color-text-secondary);
+}
+
+.statsRight {
+  display: flex;
+  align-items: center;
+}
+
+.statPills {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.pill {
+  padding: 4px 12px;
+  border-radius: var(--radius-full);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  font-family: var(--font-mono);
+}
+
+.pillP0 {
+  background: var(--color-p0-bg);
+  color: var(--color-p0);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+}
+
+.pillP1 {
+  background: var(--color-p1-bg);
+  color: var(--color-p1);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+.pillP2 {
+  background: var(--color-p2-bg);
+  color: var(--color-p2);
+  border: 1px solid rgba(34, 197, 94, 0.3);
+}
+
+/* Toolbar */
+.toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.filters {
+  display: flex;
+  gap: var(--space-3);
+}
+
+/* Empty state */
+.empty {
+  padding: var(--space-12);
+  text-align: center;
+  color: var(--color-text-tertiary);
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 768px) {
+  .statsBar {
+    flex-direction: column;
+  }
+
+  .toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .filters {
+    flex-wrap: wrap;
+  }
+}
