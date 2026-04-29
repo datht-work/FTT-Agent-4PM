@@ -7,9 +7,22 @@ import styles from './TrackingTable.module.css';
 
 interface TrackingTableProps {
   events: TrackingEvent[];
+  // Bulk select props (optional — backward compatible)
+  selectedIds?: Set<string>;
+  isAllSelected?: boolean;
+  isIndeterminate?: boolean;
+  onToggleSelectAll?: () => void;
+  onToggleSelect?: (id: string) => void;
 }
 
-export default function TrackingTable({ events }: TrackingTableProps) {
+export default function TrackingTable({
+  events,
+  selectedIds = new Set(),
+  isAllSelected = false,
+  isIndeterminate = false,
+  onToggleSelectAll,
+  onToggleSelect,
+}: TrackingTableProps) {
   const { dispatch } = useTracking();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editValue, setEditValue] = useState('');
@@ -51,12 +64,27 @@ export default function TrackingTable({ events }: TrackingTableProps) {
     setExpandedId(prev => prev === id ? null : id);
   }, []);
 
+  const hasBulk = !!onToggleSelect;
+
   return (
     <div className={styles.tableWrapper}>
       <div className={styles.tableContainer}>
         <table className={styles.table}>
           <thead>
             <tr>
+              {hasBulk && (
+                <th className={styles.thCheck}>
+                  <input
+                    type="checkbox"
+                    className={styles.checkbox}
+                    checked={isAllSelected}
+                    ref={el => { if (el) el.indeterminate = isIndeterminate; }}
+                    onChange={onToggleSelectAll}
+                    aria-label="Select all"
+                    id="select-all-checkbox"
+                  />
+                </th>
+              )}
               <th className={styles.thIndex}>#</th>
               <th className={styles.thScreen}>Screen</th>
               <th className={styles.thElement}>Element</th>
@@ -70,9 +98,20 @@ export default function TrackingTable({ events }: TrackingTableProps) {
             {events.map((event, i) => (
               <React.Fragment key={event.id}>
                 <tr
-                  className={`${styles.row} ${event.isCustomized ? styles.rowCustomized : ''}`}
+                  className={`${styles.row} ${event.isCustomized ? styles.rowCustomized : ''} ${selectedIds.has(event.id) ? styles.rowSelected : ''}`}
                   style={{ animationDelay: `${Math.min(i * 0.04, 0.5)}s` }}
                 >
+                  {hasBulk && (
+                    <td className={styles.cellCheck}>
+                      <input
+                        type="checkbox"
+                        className={styles.checkbox}
+                        checked={selectedIds.has(event.id)}
+                        onChange={() => onToggleSelect?.(event.id)}
+                        aria-label={`Select ${event.eventName}`}
+                      />
+                    </td>
+                  )}
                   <td className={styles.cellIndex}>{event.index}</td>
                   <td className={styles.cellScreen}>
                     <span className={styles.screenBadge}>{event.screenName}</span>
@@ -150,7 +189,7 @@ export default function TrackingTable({ events }: TrackingTableProps) {
                 {/* Expanded properties row */}
                 {expandedId === event.id && (
                   <tr key={`${event.id}-props`} className={styles.expandedRow}>
-                    <td colSpan={7}>
+                    <td colSpan={hasBulk ? 8 : 7}>
                       <div className={styles.propsSection}>
                         <div className={styles.propsHeader}>
                           <span className={styles.propsTitle}>📦 Properties</span>

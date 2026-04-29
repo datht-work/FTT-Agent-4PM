@@ -3,56 +3,147 @@
 import { useMemo, useState, useCallback } from 'react';
 import { useTracking } from '@/lib/store/tracking-context';
 import { generateMarkdown } from '@/lib/export/markdown';
+import { generateCSV, generateDetailedCSV } from '@/lib/export/csv';
+import { generateJSONSchema, generateAmplitudeSchema, generateSegmentSchema } from '@/lib/export/json-schema';
 import styles from './ExportView.module.css';
+
+type ExportFormat =
+  | 'markdown'
+  | 'csv'
+  | 'csv-detailed'
+  | 'json'
+  | 'json-amplitude'
+  | 'json-segment';
+
+interface FormatOption {
+  value: ExportFormat;
+  label: string;
+  icon: string;
+  ext: string;
+  description: string;
+  badge?: string;
+}
+
+const FORMAT_OPTIONS: FormatOption[] = [
+  {
+    value: 'markdown',
+    label: 'Markdown',
+    icon: '📝',
+    ext: 'md',
+    description: 'Confluence & Notion ready documentation',
+  },
+  {
+    value: 'csv',
+    label: 'CSV (Summary)',
+    icon: '📊',
+    ext: 'csv',
+    description: 'One row per event — for Google Sheets',
+    badge: 'NEW',
+  },
+  {
+    value: 'csv-detailed',
+    label: 'CSV (Detailed)',
+    icon: '📊',
+    ext: 'csv',
+    description: 'One row per property — normalized form',
+    badge: 'NEW',
+  },
+  {
+    value: 'json',
+    label: 'JSON Schema',
+    icon: '🗂',
+    ext: 'json',
+    description: 'Universal tracking taxonomy',
+    badge: 'NEW',
+  },
+  {
+    value: 'json-amplitude',
+    label: 'JSON (Amplitude)',
+    icon: '⚡',
+    ext: 'json',
+    description: 'Amplitude Data compatible format',
+    badge: 'NEW',
+  },
+  {
+    value: 'json-segment',
+    label: 'JSON (Segment)',
+    icon: '🔀',
+    ext: 'json',
+    description: 'Segment Protocols tracking plan',
+    badge: 'NEW',
+  },
+];
 
 export default function ExportView() {
   const { state, dispatch } = useTracking();
   const [copied, setCopied] = useState(false);
   const [viewMode, setViewMode] = useState<'preview' | 'raw'>('preview');
+  const [activeFormat, setActiveFormat] = useState<ExportFormat>('markdown');
 
-  const markdown = useMemo(() => {
-    return generateMarkdown(state.trackingEvents, {
-      fileName: state.fileName,
-      figmaUrl: state.figmaUrl,
-      generatedAt: new Date(),
-    });
-  }, [state.trackingEvents, state.fileName, state.figmaUrl]);
+  const meta = useMemo(
+    () => ({ fileName: state.fileName, figmaUrl: state.figmaUrl, generatedAt: new Date() }),
+    [state.fileName, state.figmaUrl]
+  );
+
+  const content = useMemo(() => {
+    switch (activeFormat) {
+      case 'markdown':
+        return generateMarkdown(state.trackingEvents, meta);
+      case 'csv':
+        return generateCSV(state.trackingEvents, meta);
+      case 'csv-detailed':
+        return generateDetailedCSV(state.trackingEvents, meta);
+      case 'json':
+        return generateJSONSchema(state.trackingEvents, meta);
+      case 'json-amplitude':
+        return generateAmplitudeSchema(state.trackingEvents, meta);
+      case 'json-segment':
+        return generateSegmentSchema(state.trackingEvents, meta);
+      default:
+        return '';
+    }
+  }, [activeFormat, state.trackingEvents, meta]);
+
+  const currentFormat = FORMAT_OPTIONS.find(f => f.value === activeFormat)!;
 
   const handleCopy = useCallback(async () => {
     try {
-      await navigator.clipboard.writeText(markdown);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
+      await navigator.clipboard.writeText(content);
     } catch {
-      // Fallback
       const textarea = document.createElement('textarea');
-      textarea.value = markdown;
+      textarea.value = content;
       document.body.appendChild(textarea);
       textarea.select();
       document.execCommand('copy');
       document.body.removeChild(textarea);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
     }
-  }, [markdown]);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2500);
+  }, [content]);
 
   const handleDownload = useCallback(() => {
-    const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' });
+    const mimeType =
+      activeFormat.startsWith('json') ? 'application/json' :
+      activeFormat.startsWith('csv') ? 'text/csv' :
+      'text/markdown';
+    const blob = new Blob([content], { type: `${mimeType};charset=utf-8` });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `tracking-doc-${state.fileName.replace(/\s+/g, '-').toLowerCase()}.md`;
+    const safeName = state.fileName.replace(/\s+/g, '-').toLowerCase();
+    const suffix = activeFormat === 'markdown' ? '' : `-${activeFormat}`;
+    a.download = `tracking-doc-${safeName}${suffix}.${currentFormat.ext}`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-  }, [markdown, state.fileName]);
+  }, [content, activeFormat, state.fileName, currentFormat.ext]);
 
   const handleBackToAudit = () => {
     dispatch({ type: 'SET_STEP', payload: 'audit' });
   };
 
-  // Simple markdown renderer
+  // Simple markdown renderer (only used for markdown format)
   const renderMarkdown = (md: string) => {
     const lines = md.split('\n');
     const elements: React.ReactNode[] = [];
@@ -64,8 +155,7 @@ export default function ExportView() {
     const flushTable = () => {
       if (tableRows.length > 0) {
         const headers = tableRows[0].split('|').filter(c => c.trim());
-        const dataRows = tableRows.slice(2); // skip separator
-
+        const dataRows = tableRows.slice(2);
         elements.push(
           <div key={`table-${elements.length}`} className={styles.mdTableWrapper}>
             <table className={styles.mdTable}>
@@ -96,7 +186,6 @@ export default function ExportView() {
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
 
-      // Code blocks
       if (line.startsWith('```')) {
         if (inCodeBlock) {
           elements.push(
@@ -111,26 +200,17 @@ export default function ExportView() {
         }
         continue;
       }
+      if (inCodeBlock) { codeLines.push(line); continue; }
 
-      if (inCodeBlock) {
-        codeLines.push(line);
-        continue;
-      }
-
-      // Table detection
       if (line.trim().startsWith('|') && line.trim().endsWith('|')) {
         if (!inTable) inTable = true;
         tableRows.push(line);
-        // Check if next line is not a table row
-        if (!lines[i + 1]?.trim().startsWith('|')) {
-          flushTable();
-        }
+        if (!lines[i + 1]?.trim().startsWith('|')) flushTable();
         continue;
       } else if (inTable) {
         flushTable();
       }
 
-      // Headings
       if (line.startsWith('# ')) {
         elements.push(<h1 key={i} className={styles.mdH1} dangerouslySetInnerHTML={{ __html: processInline(line.slice(2)) }} />);
       } else if (line.startsWith('## ')) {
@@ -139,42 +219,30 @@ export default function ExportView() {
         elements.push(<h3 key={i} className={styles.mdH3} dangerouslySetInnerHTML={{ __html: processInline(line.slice(4)) }} />);
       } else if (line.startsWith('#### ')) {
         elements.push(<h4 key={i} className={styles.mdH4} dangerouslySetInnerHTML={{ __html: processInline(line.slice(5)) }} />);
-      }
-      // Blockquote
-      else if (line.startsWith('> ')) {
+      } else if (line.startsWith('> ')) {
         elements.push(<blockquote key={i} className={styles.mdBlockquote} dangerouslySetInnerHTML={{ __html: processInline(line.slice(2)) }} />);
-      }
-      // HR
-      else if (line.trim() === '---') {
+      } else if (line.trim() === '---') {
         elements.push(<hr key={i} className={styles.mdHr} />);
-      }
-      // List item
-      else if (line.startsWith('- ')) {
+      } else if (line.startsWith('- ')) {
         elements.push(<li key={i} className={styles.mdLi} dangerouslySetInnerHTML={{ __html: processInline(line.slice(2)) }} />);
-      }
-      // Empty line
-      else if (line.trim() === '') {
+      } else if (line.trim() === '') {
         elements.push(<div key={i} className={styles.mdSpacer} />);
-      }
-      // Paragraph
-      else {
+      } else {
         elements.push(<p key={i} className={styles.mdP} dangerouslySetInnerHTML={{ __html: processInline(line) }} />);
       }
     }
-
     if (inTable) flushTable();
-
     return elements;
   };
 
-  // Process inline markdown
-  const processInline = (text: string): string => {
-    return text
+  const processInline = (text: string): string =>
+    text
       .replace(/`([^`]+)`/g, '<code class="md-inline-code">$1</code>')
       .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
       .replace(/\*([^*]+)\*/g, '<em>$1</em>')
       .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
-  };
+
+  const isTextFormat = activeFormat === 'markdown';
 
   return (
     <div className={styles.wrapper}>
@@ -184,62 +252,85 @@ export default function ExportView() {
           <button className="btn btn-ghost btn-sm" onClick={handleBackToAudit}>
             ← Back to Audit
           </button>
-          <h2 className={styles.title}>📄 Export Preview</h2>
+          <h2 className={styles.title}>📥 Export</h2>
         </div>
         <div className={styles.headerRight}>
-          <div className={styles.viewToggle}>
-            <button
-              className={`${styles.toggleBtn} ${viewMode === 'preview' ? styles.toggleActive : ''}`}
-              onClick={() => setViewMode('preview')}
-            >
-              Preview
-            </button>
-            <button
-              className={`${styles.toggleBtn} ${viewMode === 'raw' ? styles.toggleActive : ''}`}
-              onClick={() => setViewMode('raw')}
-            >
-              Raw Markdown
-            </button>
-          </div>
-
-          <button
-            className={`btn btn-secondary btn-sm`}
-            onClick={handleCopy}
-            id="copy-btn"
-          >
+          {isTextFormat && (
+            <div className={styles.viewToggle}>
+              <button
+                className={`${styles.toggleBtn} ${viewMode === 'preview' ? styles.toggleActive : ''}`}
+                onClick={() => setViewMode('preview')}
+              >
+                Preview
+              </button>
+              <button
+                className={`${styles.toggleBtn} ${viewMode === 'raw' ? styles.toggleActive : ''}`}
+                onClick={() => setViewMode('raw')}
+              >
+                Raw
+              </button>
+            </div>
+          )}
+          <button className="btn btn-secondary btn-sm" onClick={handleCopy} id="copy-btn">
             {copied ? '✅ Copied!' : '📋 Copy'}
           </button>
-          <button
-            className="btn btn-primary btn-sm"
-            onClick={handleDownload}
-            id="download-btn"
-          >
-            💾 Download .md
+          <button className="btn btn-primary btn-sm" onClick={handleDownload} id="download-btn">
+            💾 Download .{currentFormat.ext}
           </button>
         </div>
       </div>
 
+      {/* Format picker */}
+      <div className={styles.formatPicker}>
+        {FORMAT_OPTIONS.map(fmt => (
+          <button
+            key={fmt.value}
+            className={`${styles.formatBtn} ${activeFormat === fmt.value ? styles.formatBtnActive : ''}`}
+            onClick={() => { setActiveFormat(fmt.value); setViewMode('preview'); }}
+            id={`format-${fmt.value}`}
+          >
+            <span className={styles.formatIcon}>{fmt.icon}</span>
+            <span className={styles.formatLabel}>{fmt.label}</span>
+            {fmt.badge && <span className={styles.formatBadge}>{fmt.badge}</span>}
+          </button>
+        ))}
+      </div>
+
+      {/* Format description */}
+      <p className={styles.formatDesc}>
+        {currentFormat.icon} <strong>{currentFormat.label}</strong> — {currentFormat.description}
+      </p>
+
       {/* Content */}
       <div className={`glass-card ${styles.contentCard}`}>
-        {viewMode === 'preview' ? (
-          <div className={styles.preview}>
-            {renderMarkdown(markdown)}
-          </div>
+        {isTextFormat && viewMode === 'preview' ? (
+          <div className={styles.preview}>{renderMarkdown(content)}</div>
         ) : (
           <div className={styles.rawWrapper}>
-            <pre className={styles.raw}>{markdown}</pre>
+            <pre className={styles.raw}>{content}</pre>
           </div>
         )}
       </div>
 
-      {/* Confluence notice */}
+      {/* Info notice */}
       <div className={styles.notice}>
         <div className={styles.noticeIcon}>💡</div>
         <div>
-          <p className={styles.noticeTitle}>Ready for Confluence & Notion</p>
+          <p className={styles.noticeTitle}>
+            {activeFormat === 'markdown' && 'Ready for Confluence & Notion'}
+            {activeFormat === 'csv' && 'Open in Google Sheets or Excel'}
+            {activeFormat === 'csv-detailed' && 'Normalized format — one row per property'}
+            {activeFormat === 'json' && 'Universal JSON tracking taxonomy'}
+            {activeFormat === 'json-amplitude' && 'Amplitude Data compatible'}
+            {activeFormat === 'json-segment' && 'Segment Protocols tracking plan'}
+          </p>
           <p className={styles.noticeText}>
-            Copy the markdown and paste directly into Confluence (using markdown macro) or Notion.
-            Table formatting is optimized for both platforms.
+            {activeFormat === 'markdown' && 'Copy and paste directly into Confluence (markdown macro) or Notion.'}
+            {activeFormat === 'csv' && 'Import directly into Google Sheets. Each event is one row with all property keys joined.'}
+            {activeFormat === 'csv-detailed' && 'Each property gets its own row. Use for detailed data analysis or import into database.'}
+            {activeFormat === 'json' && 'Universal format compatible with any data governance tool. Use as reference when setting up Avo or Amplitude.'}
+            {activeFormat === 'json-amplitude' && 'Use as reference when setting up Amplitude Data governance. Matches Amplitude event taxonomy format.'}
+            {activeFormat === 'json-segment' && 'Matches Segment Protocols schema. Use to configure Segment tracking plan validation.'}
           </p>
         </div>
       </div>
