@@ -49,30 +49,28 @@ export default function ScreenshotMap({
     return () => ro.disconnect();
   }, [frameWidth, frameHeight]);
 
-  // Compute marker positions from rawNode.absoluteBoundingBox
+  // Compute marker positions from interactiveElement.boundingBox
   const markers: MarkerPosition[] = useMemo(() => {
     return events.map(event => {
-      const node = event.interactiveElement;
-      const rawNode = (node as any).rawNode ?? {};
-      const bbox = rawNode.absoluteBoundingBox;
+      const bbox = event.interactiveElement.boundingBox;
 
-      if (bbox) {
-        // Use center of bounding box
+      if (bbox && frameWidth > 0 && frameHeight > 0) {
         const cx = bbox.x + bbox.width / 2;
         const cy = bbox.y + bbox.height / 2;
         return {
           event,
-          xPct: (cx / frameWidth) * 100,
-          yPct: (cy / frameHeight) * 100,
+          xPct: Math.max(2, Math.min(98, (cx / frameWidth) * 100)),
+          yPct: Math.max(2, Math.min(98, (cy / frameHeight) * 100)),
         };
       }
 
-      // Fallback: distribute evenly
+      // Fallback: distribute evenly in a grid
       const idx = events.indexOf(event);
+      const cols = 8;
       return {
         event,
-        xPct: 10 + (idx % 8) * 11,
-        yPct: 10 + Math.floor(idx / 8) * 15,
+        xPct: 8 + (idx % cols) * 11,
+        yPct: 8 + Math.floor(idx / cols) * 14,
       };
     });
   }, [events, frameWidth, frameHeight]);

@@ -52,6 +52,15 @@ function appReducer(state: AppState, action: AppAction): AppState {
           e.id === action.payload.id ? { ...e, ...action.payload.updates, isCustomized: true } : e
         ),
       };
+    case 'RENAME_ALL_EVENTS':
+      // Bulk rename from naming convention change — marks isCustomized on renamed events
+      return {
+        ...state,
+        trackingEvents: state.trackingEvents.map(e => {
+          const rename = action.payload.find(r => r.id === e.id);
+          return rename ? { ...e, eventName: rename.eventName } : e;
+        }),
+      };
     case 'DELETE_EVENT':
       return {
         ...state,

@@ -6,9 +6,11 @@ import TrackingTable from './TrackingTable';
 import ScreenshotMap from './ScreenshotMap';
 import NamingConventionPanel from '@/components/settings/NamingConventionPanel';
 import HistoryPanel from '@/components/settings/HistoryPanel';
+import TemplateLibrary from '@/components/settings/TemplateLibrary';
 import { PriorityLevel } from '@/lib/figma/types';
-import { NamingConvention } from '@/lib/engine/naming-convention';
+import { NamingConvention, applyNamingConvention } from '@/lib/engine/naming-convention';
 import { HistoryEntry } from '@/lib/store/history';
+import { TrackingTemplate } from '@/lib/store/templates';
 import styles from './AuditView.module.css';
 
 type ViewMode = 'table' | 'map';
@@ -29,6 +31,7 @@ export default function AuditView() {
   // ── Panels ─────────────────────────────────────────────────
   const [showNaming, setShowNaming] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const [showTemplates, setShowTemplates] = useState(false);
   const [activeMapEventId, setActiveMapEventId] = useState<string | null>(null);
 
   const screens = useMemo(() => {
@@ -101,11 +104,23 @@ export default function AuditView() {
   }, [selectedIds, bulkPriority, dispatch]);
 
   // ── Naming convention apply ────────────────────────────────
-  const handleApplyNaming = useCallback((_convention: NamingConvention) => {
-    // Naming convention is saved to localStorage in the panel itself.
-    // Future analyses will pick it up. Existing events are unaffected
-    // unless user re-analyzes — this avoids surprising renames mid-audit.
-  }, []);
+  const handleApplyNaming = useCallback((convention: NamingConvention) => {
+    // Re-apply naming to ALL events that haven't been manually renamed
+    const renames = state.trackingEvents
+      .filter(e => !e.isCustomized) // Don't override manually renamed events
+      .map(e => ({
+        id: e.id,
+        eventName: applyNamingConvention(
+          e.elementName,   // object token
+          e.trigger,       // action token
+          e.screenName,    // screen token
+          convention
+        ),
+      }));
+    if (renames.length > 0) {
+      dispatch({ type: 'RENAME_ALL_EVENTS', payload: renames });
+    }
+  }, [state.trackingEvents, dispatch]);
 
   // ── History restore ────────────────────────────────────────
   const handleRestore = useCallback((entry: HistoryEntry) => {
@@ -113,6 +128,40 @@ export default function AuditView() {
     dispatch({ type: 'SET_FILE_INFO', payload: { fileKey: state.fileKey, fileName: entry.fileName } });
     dispatch({ type: 'SET_STEP', payload: 'audit' });
   }, [dispatch, state.fileKey]);
+
+  // ── Template use ────────────────────────────────────────────
+  const handleUseTemplate = useCallback((template: TrackingTemplate) => {
+    // Merge template events with existing events (append, deduplicated by eventName)
+    const existingNames = new Set(state.trackingEvents.map(e => e.eventName));
+    const newEvents = template.events
+      .filter(te => !existingNames.has(te.eventName))
+      .map((te, i) => ({
+        id: `tmpl_${Date.now()}_${i}`,
+        index: state.trackingEvents.length + i + 1,
+        screenName: te.screenName,
+        elementName: te.elementName,
+        eventName: te.eventName,
+        trigger: te.trigger as any,
+        priority: te.priority as any,
+        properties: te.properties.map(p => ({
+          ...p,
+          type: p.type as 'string' | 'number' | 'boolean' | 'object',
+        })),
+        isCustomized: true,
+        interactiveElement: {
+          id: `tmpl_el_${i}`,
+          nodeId: `tmpl_node_${i}`,
+          name: te.elementName,
+          type: 'FRAME' as any,
+          frameName: te.screenName,
+          detectionSignals: [],
+          confidenceScore: 1,
+          elementCategory: 'button' as any,
+          hasPrototypeInteraction: false,
+        },
+      }));
+    dispatch({ type: 'SET_TRACKING_EVENTS', payload: [...state.trackingEvents, ...newEvents] });
+  }, [state.trackingEvents, dispatch]);
 
   const handleExport = () => {
     dispatch({ type: 'SET_STEP', payload: 'export' });
@@ -131,6 +180,13 @@ export default function AuditView() {
         <HistoryPanel
           onClose={() => setShowHistory(false)}
           onRestore={handleRestore}
+        />
+      )}
+      {showTemplates && (
+        <TemplateLibrary
+          onClose={() => setShowTemplates(false)}
+          currentEvents={state.trackingEvents}
+          onUseTemplate={handleUseTemplate}
         />
       )}
 
@@ -208,6 +264,9 @@ export default function AuditView() {
             </button>
           </div>
 
+          <button className="btn btn-secondary btn-sm" onClick={() => setShowTemplates(true)} id="templates-btn" title="Template library">
+            📚 Templates
+          </button>
           <button className="btn btn-secondary btn-sm" onClick={() => setShowNaming(true)} id="naming-btn" title="Configure naming convention">
             ⚙️ Naming
           </button>

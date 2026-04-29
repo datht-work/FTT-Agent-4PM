@@ -181,6 +181,7 @@ export interface InteractiveElement {
   elementCategory: ElementCategory;
   hasPrototypeInteraction: boolean;
   characters?: string;
+  boundingBox?: FigmaRectangle; // from rawNode.absoluteBoundingBox
 }
 
 export type ElementCategory =
@@ -250,6 +251,7 @@ export type AppAction =
   | { type: 'SET_DETECTED_ELEMENTS'; payload: InteractiveElement[] }
   | { type: 'SET_TRACKING_EVENTS'; payload: TrackingEvent[] }
   | { type: 'UPDATE_EVENT'; payload: { id: string; updates: Partial<TrackingEvent> } }
+  | { type: 'RENAME_ALL_EVENTS'; payload: Array<{ id: string; eventName: string }> }
   | { type: 'DELETE_EVENT'; payload: string }
   | { type: 'SET_STEP'; payload: AppState['step'] }
   | { type: 'SET_ERROR'; payload: string }

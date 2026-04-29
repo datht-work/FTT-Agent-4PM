@@ -138,6 +138,7 @@ export function detectInteractiveElements(nodes: ParsedNode[]): InteractiveEleme
         elementCategory: category,
         hasPrototypeInteraction: node.hasTransition,
         characters: node.characters,
+        boundingBox: node.rawNode.absoluteBoundingBox,
       });
     }
   }
