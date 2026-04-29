@@ -8,6 +8,7 @@ import { detectInteractiveElements, detectScreenContext } from '../engine/detect
 import { generateEventName, getTriggerType, suggestPriority } from '../engine/naming';
 import { suggestProperties } from '../engine/properties';
 import { DEMO_FILE_RESPONSE, DEMO_FIGMA_URL } from '../demo/data';
+import { saveSnapshot } from './history';
 
 const initialState: AppState = {
   step: 'input',
@@ -146,6 +147,9 @@ export function TrackingProvider({ children }: { children: React.ReactNode }) {
       dispatch({ type: 'SET_TRACKING_EVENTS', payload: events });
       dispatch({ type: 'SET_PROGRESS', payload: 100 });
 
+      // Auto-save to local history
+      try { saveSnapshot(meta.name, state.figmaUrl, events); } catch { /* ignore */ }
+
       // Brief delay for animation
       await new Promise(resolve => setTimeout(resolve, 500));
       dispatch({ type: 'SET_STEP', payload: 'audit' });
@@ -204,6 +208,10 @@ export function TrackingProvider({ children }: { children: React.ReactNode }) {
 
       dispatch({ type: 'SET_TRACKING_EVENTS', payload: events });
       dispatch({ type: 'SET_PROGRESS', payload: 100 });
+
+      // Auto-save to local history
+      try { saveSnapshot('Demo File', DEMO_FIGMA_URL, events); } catch { /* ignore */ }
+
       await new Promise(r => setTimeout(r, 500));
       dispatch({ type: 'SET_STEP', payload: 'audit' });
     } catch (error) {

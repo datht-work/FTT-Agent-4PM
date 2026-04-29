@@ -1,96 +1,132 @@
-# FTT-Agent (Figma-to-Tracking)
+# FTT-Agent (Figma-to-Tracking) v0.2.0
 
-FTT-Agent is an AI-powered tool designed to automate the generation of standardized event tracking documentation directly from Figma designs. It bridges the gap between Design and Data/Engineering teams by analyzing Figma layers and providing production-ready tracking specifications.
+FTT-Agent is an AI-powered, **100% free & open source** tool that automatically generates standardized event tracking documentation directly from Figma designs. It bridges the gap between Design and Data/Engineering teams by analyzing Figma layers and providing production-ready tracking specifications — in seconds, not hours.
 
 ## 🚀 Key Features
 
-- **Automated Detection**: Heuristic analysis of Figma layers to identify interactive elements (buttons, inputs, toggles, etc.).
-- **Smart Naming**: Generates standardized, readable `Object Action` event names automatically (e.g., `Submit Clicked`).
-- **Contextual Properties**: Suggests relevant event properties based on the element type and screen context.
-- **Audit & Edit**: A powerful interface to review, modify, and prioritize detected events before export.
-- **Markdown Export**: Generates "Single Source of Truth" documentation compatible with Confluence and Notion.
-- **Demo Mode**: Test the entire workflow instantly with high-fidelity pre-loaded data.
+### Core Detection & Generation
+- **Automated Detection** — Heuristic analysis of Figma layers identifies interactive elements (buttons, inputs, toggles, cards, modals, etc.) with confidence scoring.
+- **Smart Naming** — Generates standardized `Object Action` event names automatically (e.g., `Submit Button Clicked`).
+- **Contextual Properties** — Suggests relevant event properties based on screen context (payment, auth, onboarding, search…) and element type.
+- **Priority Scoring** — Automatically assigns P0/P1/P2 priority based on element importance and prototype interactions.
+- **Demo Mode** — Test the entire workflow instantly with high-fidelity pre-loaded data.
+
+### Audit & Edit (v0.2.0)
+- **Search** — Real-time search across event names and element names.
+- **Bulk Actions** — Select multiple events → bulk set priority (P0/P1/P2) or bulk delete.
+- **Inline Editing** — Click any event name to rename it inline.
+- **Screen & Priority Filters** — Filter the audit table by screen or priority level.
+- **Visual Screenshot Map** *(New)* — See events overlaid as color-coded markers on the Figma frame layout.
+
+### Export (v0.2.0 — 6 Formats)
+| Format | Use Case |
+|--------|----------|
+| 📝 **Markdown** | Confluence & Notion ready documentation |
+| 📊 **CSV (Summary)** | Google Sheets — one row per event |
+| 📊 **CSV (Detailed)** | Normalized form — one row per property |
+| 🗂 **JSON Schema** | Universal tracking taxonomy |
+| ⚡ **JSON (Amplitude)** | Amplitude Data governance compatible |
+| 🔀 **JSON (Segment)** | Segment Protocols tracking plan |
+
+### Code Snippets *(New in v0.2.0)*
+Generate production-ready SDK implementation code for **5 platforms** — no AI/LLM needed:
+- ⚡ Amplitude Browser SDK 2.x
+- 🔮 Mixpanel Browser SDK
+- 🔀 Segment Analytics.js 2.x
+- 📈 Google Analytics 4 (gtag.js)
+- 🦔 PostHog JS SDK
+- 🛠 Generic / Custom wrapper
+
+### Naming Convention Engine *(New in v0.2.0)*
+- **6 presets**: Default, Amplitude, Mixpanel, Segment, GA4, Custom
+- **5 formats**: `Object Action`, `snake_case`, `camelCase`, `SCREAMING_SNAKE`, `screen_object_action`
+- Optional screen prefix and custom prefix support
+- Real-time validation warnings
+- Persisted in localStorage
+
+### Local History *(New in v0.2.0)*
+- Tracking plans auto-saved to localStorage on every analysis
+- Restore any of the last 10 snapshots
+- Snapshot diff view (added / removed / modified events)
+
+---
 
 ## 🛠️ Tech Stack
 
-- **Framework**: [Next.js 15](https://nextjs.org/) (App Router)
-- **Language**: [TypeScript](https://www.typescriptlang.org/)
-- **Styling**: Vanilla CSS with a Custom Design System (Glassmorphism, Dark Mode)
-- **Figma Integration**: [Figma REST API](https://www.figma.com/developers/api)
+- **Framework**: [Next.js 16](https://nextjs.org/) (App Router, Turbopack)
+- **Language**: TypeScript 5
+- **Styling**: Vanilla CSS — Custom Design System (Glassmorphism, Dark Mode)
+- **Figma Integration**: [Figma REST API v1](https://www.figma.com/developers/api)
+- **Storage**: Browser `localStorage` (no backend required)
 
-## 💡 Value Proposition: Why FTT-Agent?
+---
 
-Creating a tracking plan is historically one of the most tedious tasks for Product Managers and Data Analysts. Here is how FTT-Agent compares:
+## 💡 Why FTT-Agent?
 
-### 1. The Manual Way (Spreadsheets)
-- **Process**: Clicking through every Figma screen, manually typing event names, and guessing properties in Google Sheets.
-- **Cost**: Your sanity + Hours of manual labor per feature.
-- **Result**: High human error, typos, and inconsistent naming conventions.
+| | Manual (Spreadsheet) | Seal Data | Glazed | Avo | **FTT-Agent** |
+|---|---|---|---|---|---|
+| Auto-Detect Elements | ❌ | ❌ | ⚠️ partial | ❌ | ✅ |
+| Smart Naming | ❌ | ❌ | ✅ | ✅ | ✅ |
+| Code Generation | ❌ | ❌ | ✅ | ✅ | ✅ |
+| Multi-Format Export | ❌ | CSV only | ❌ | JSON | ✅ 6 formats |
+| Visual Event Map | ❌ | ✅ | ✅ | ✅ | ✅ |
+| Price | $0 | $30–60/mo | $29/mo | Enterprise | **$0 forever** |
+| Open Source | ❌ | ❌ | ❌ | ❌ | ✅ |
 
-### 2. Existing Market Tools
-- **[Seal Data](https://getseal.co/)**: A Figma plugin. While good, the free tier limits you to 10 events/page. Pro plans cost **$30 - $60/month**.
-- **[Avo](https://www.avo.app/) / Glazed**: Powerful but heavily enterprise-focused. Team plans can easily cost hundreds of dollars monthly and have a steep learning curve.
-- **Result**: You pay premium subscription fees for tools that still require significant manual mapping and input.
-
-### 3. FTT-Agent (This Tool)
-- **Process**: Paste a Figma URL. The AI heuristic engine scans layers and generates a complete, standardized event taxonomy in seconds.
-- **Cost**: **$0 (100% Free & Open Source)**. Run it locally.
-- **Result**: Instantaneous, unlimited, and privacy-friendly.
+---
 
 ## 🏁 Getting Started
 
 ### Prerequisites
 
 - [Node.js 18+](https://nodejs.org/)
-- A Figma [Personal Access Token (PAT)](https://help.figma.com/hc/en-us/articles/8085703771159-Manage-personal-access-tokens) (optional if using Demo Mode)
+- A Figma [Personal Access Token (PAT)](https://help.figma.com/hc/en-us/articles/8085703771159-Manage-personal-access-tokens) *(optional if using Demo Mode)*
 
 ### Installation
 
-1. Clone the repository (or navigate to the project directory)
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
-
-### Development
-
-Run the development server:
-
 ```bash
+# Clone the repo
+git clone https://github.com/your-username/ftt-agent.git
+cd ftt-agent
+
+# Install dependencies
+npm install
+
+# Run development server
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000) in your browser.
 
-## 📸 Screenshots
-
-> **Note**: Add your actual product screenshots to the `public/screenshots/` folder to display them here.
-
-### 1. Configuration & Input
-![Input Screen](/screenshots/input-screen.png)
-*Paste your Figma link and Token to get started instantly.*
-
-### 2. Auto-Detection & Analysis
-![Analyzing View](/screenshots/analyzing-view.png)
-*FTT-Agent heuristically detects interactive elements and context.*
-
-### 3. Audit & Export
-![Audit Table](/screenshots/audit-table.png)
-*Review detected properties, rename events, and export to Markdown.*
+---
 
 ## 📖 How to Use
 
-1. **Input**: Paste a Figma URL (File, Frame, or Prototype) and your Personal Access Token.
-2. **Analyze**: Click "Analyze" or use the **"Try with Demo Data"** button to see it in action.
-3. **Audit**: Review the detected events in the table. 
-   - **Edit**: Click an event name to rename it.
-   - **Expand**: View and verify suggested properties.
-   - **Prioritize**: Set P0/P1/P2 levels.
-4. **Export**: Click "Export Markdown" to generate and download your documentation.
+1. **Input** — Paste a Figma URL (File, Frame, or Prototype) and your Personal Access Token.
+2. **Analyze** — Click "Analyze" or use **"Try with Demo Data"** to see it in action instantly.
+3. **Audit** — Review detected events in the table:
+   - 🔍 **Search** by event or element name
+   - ✅ **Bulk select** → set priority or delete
+   - ✏️ **Click event name** to rename inline
+   - ▸ **Expand row** to view/verify suggested properties
+   - 🗺 **Map View** tab to see events on the frame layout
+4. **Configure** — Use **⚙️ Naming** to set your team's naming convention (Amplitude, GA4, custom…)
+5. **History** — Use **🕘 History** to restore any previous analysis
+6. **Export** — Choose from 6 export formats and download or copy
 
-## 🔒 Security
+---
 
-All processing happens on the client side. Your Figma Personal Access Token is only stored in the browser's `sessionStorage` and is never sent to any external server other than Figma's official API.
+## 🔒 Security & Privacy
+
+- All processing happens **client-side** — your Figma token is only stored in `sessionStorage` and never sent to any server other than `api.figma.com`.
+- Tracking plan history is saved to `localStorage` — stays on your machine.
+- No telemetry, no accounts, no cloud.
+
+---
+
+## 📋 Changelog
+
+See [CHANGELOG.md](./CHANGELOG.md) for full version history.
 
 ---
 

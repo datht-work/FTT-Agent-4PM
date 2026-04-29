@@ -5,6 +5,7 @@ import { useTracking } from '@/lib/store/tracking-context';
 import { generateMarkdown } from '@/lib/export/markdown';
 import { generateCSV, generateDetailedCSV } from '@/lib/export/csv';
 import { generateJSONSchema, generateAmplitudeSchema, generateSegmentSchema } from '@/lib/export/json-schema';
+import { generateFullSnippetFile, SNIPPET_PLATFORMS, SnippetPlatform } from '@/lib/export/code-snippets';
 import styles from './ExportView.module.css';
 
 type ExportFormat =
@@ -13,7 +14,13 @@ type ExportFormat =
   | 'csv-detailed'
   | 'json'
   | 'json-amplitude'
-  | 'json-segment';
+  | 'json-segment'
+  | 'code-amplitude'
+  | 'code-mixpanel'
+  | 'code-segment'
+  | 'code-ga4'
+  | 'code-posthog'
+  | 'code-generic';
 
 interface FormatOption {
   value: ExportFormat;
@@ -25,53 +32,18 @@ interface FormatOption {
 }
 
 const FORMAT_OPTIONS: FormatOption[] = [
-  {
-    value: 'markdown',
-    label: 'Markdown',
-    icon: '📝',
-    ext: 'md',
-    description: 'Confluence & Notion ready documentation',
-  },
-  {
-    value: 'csv',
-    label: 'CSV (Summary)',
-    icon: '📊',
-    ext: 'csv',
-    description: 'One row per event — for Google Sheets',
-    badge: 'NEW',
-  },
-  {
-    value: 'csv-detailed',
-    label: 'CSV (Detailed)',
-    icon: '📊',
-    ext: 'csv',
-    description: 'One row per property — normalized form',
-    badge: 'NEW',
-  },
-  {
-    value: 'json',
-    label: 'JSON Schema',
-    icon: '🗂',
-    ext: 'json',
-    description: 'Universal tracking taxonomy',
-    badge: 'NEW',
-  },
-  {
-    value: 'json-amplitude',
-    label: 'JSON (Amplitude)',
-    icon: '⚡',
-    ext: 'json',
-    description: 'Amplitude Data compatible format',
-    badge: 'NEW',
-  },
-  {
-    value: 'json-segment',
-    label: 'JSON (Segment)',
-    icon: '🔀',
-    ext: 'json',
-    description: 'Segment Protocols tracking plan',
-    badge: 'NEW',
-  },
+  { value: 'markdown',       label: 'Markdown',          icon: '📝', ext: 'md',  description: 'Confluence & Notion ready documentation' },
+  { value: 'csv',            label: 'CSV (Summary)',      icon: '📊', ext: 'csv', description: 'One row per event — for Google Sheets', badge: 'NEW' },
+  { value: 'csv-detailed',   label: 'CSV (Detailed)',     icon: '📊', ext: 'csv', description: 'One row per property — normalized form', badge: 'NEW' },
+  { value: 'json',           label: 'JSON Schema',        icon: '🗂', ext: 'json', description: 'Universal tracking taxonomy', badge: 'NEW' },
+  { value: 'json-amplitude', label: 'JSON (Amplitude)',   icon: '⚡', ext: 'json', description: 'Amplitude Data compatible format', badge: 'NEW' },
+  { value: 'json-segment',   label: 'JSON (Segment)',     icon: '🔀', ext: 'json', description: 'Segment Protocols tracking plan', badge: 'NEW' },
+  { value: 'code-amplitude', label: 'Code: Amplitude',    icon: '⚡', ext: 'ts',   description: 'Amplitude Browser SDK 2.x', badge: 'NEW' },
+  { value: 'code-mixpanel',  label: 'Code: Mixpanel',     icon: '🔮', ext: 'ts',   description: 'Mixpanel Browser SDK', badge: 'NEW' },
+  { value: 'code-segment',   label: 'Code: Segment',      icon: '🔀', ext: 'ts',   description: 'Segment Analytics.js 2.x', badge: 'NEW' },
+  { value: 'code-ga4',       label: 'Code: GA4',          icon: '📈', ext: 'js',   description: 'Google Analytics 4 gtag.js', badge: 'NEW' },
+  { value: 'code-posthog',   label: 'Code: PostHog',      icon: '🦔', ext: 'ts',   description: 'PostHog JS SDK', badge: 'NEW' },
+  { value: 'code-generic',   label: 'Code: Generic',      icon: '🛠', ext: 'ts',   description: 'Framework-agnostic wrapper', badge: 'NEW' },
 ];
 
 export default function ExportView() {
@@ -87,20 +59,19 @@ export default function ExportView() {
 
   const content = useMemo(() => {
     switch (activeFormat) {
-      case 'markdown':
-        return generateMarkdown(state.trackingEvents, meta);
-      case 'csv':
-        return generateCSV(state.trackingEvents, meta);
-      case 'csv-detailed':
-        return generateDetailedCSV(state.trackingEvents, meta);
-      case 'json':
-        return generateJSONSchema(state.trackingEvents, meta);
-      case 'json-amplitude':
-        return generateAmplitudeSchema(state.trackingEvents, meta);
-      case 'json-segment':
-        return generateSegmentSchema(state.trackingEvents, meta);
-      default:
-        return '';
+      case 'markdown':       return generateMarkdown(state.trackingEvents, meta);
+      case 'csv':            return generateCSV(state.trackingEvents, meta);
+      case 'csv-detailed':   return generateDetailedCSV(state.trackingEvents, meta);
+      case 'json':           return generateJSONSchema(state.trackingEvents, meta);
+      case 'json-amplitude': return generateAmplitudeSchema(state.trackingEvents, meta);
+      case 'json-segment':   return generateSegmentSchema(state.trackingEvents, meta);
+      case 'code-amplitude': return generateFullSnippetFile(state.trackingEvents, 'amplitude', meta);
+      case 'code-mixpanel':  return generateFullSnippetFile(state.trackingEvents, 'mixpanel', meta);
+      case 'code-segment':   return generateFullSnippetFile(state.trackingEvents, 'segment', meta);
+      case 'code-ga4':       return generateFullSnippetFile(state.trackingEvents, 'ga4', meta);
+      case 'code-posthog':   return generateFullSnippetFile(state.trackingEvents, 'posthog', meta);
+      case 'code-generic':   return generateFullSnippetFile(state.trackingEvents, 'generic', meta);
+      default: return '';
     }
   }, [activeFormat, state.trackingEvents, meta]);
 

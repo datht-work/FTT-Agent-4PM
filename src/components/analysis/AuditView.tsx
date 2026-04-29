@@ -1,10 +1,17 @@
 'use client';
 
-import { useMemo, useState, useCallback } from 'react';
+import { useMemo, useState, useCallback, useEffect } from 'react';
 import { useTracking } from '@/lib/store/tracking-context';
 import TrackingTable from './TrackingTable';
-import styles from './AuditView.module.css';
+import ScreenshotMap from './ScreenshotMap';
+import NamingConventionPanel from '@/components/settings/NamingConventionPanel';
+import HistoryPanel from '@/components/settings/HistoryPanel';
 import { PriorityLevel } from '@/lib/figma/types';
+import { NamingConvention } from '@/lib/engine/naming-convention';
+import { HistoryEntry } from '@/lib/store/history';
+import styles from './AuditView.module.css';
+
+type ViewMode = 'table' | 'map';
 
 export default function AuditView() {
   const { state, dispatch } = useTracking();
@@ -13,15 +20,27 @@ export default function AuditView() {
   const [filterScreen, setFilterScreen] = useState('all');
   const [filterPriority, setFilterPriority] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [viewMode, setViewMode] = useState<ViewMode>('table');
 
   // ── Bulk select state ──────────────────────────────────────
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkPriority, setBulkPriority] = useState<PriorityLevel>('P1');
 
+  // ── Panels ─────────────────────────────────────────────────
+  const [showNaming, setShowNaming] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+  const [activeMapEventId, setActiveMapEventId] = useState<string | null>(null);
+
   const screens = useMemo(() => {
     const s = new Set(state.trackingEvents.map(e => e.screenName));
     return Array.from(s);
   }, [state.trackingEvents]);
+
+  // Map view: show first screen by default
+  const [mapScreen, setMapScreen] = useState('');
+  useEffect(() => {
+    if (screens.length > 0 && !mapScreen) setMapScreen(screens[0]);
+  }, [screens]);
 
   const filteredEvents = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
@@ -32,6 +51,11 @@ export default function AuditView() {
       return true;
     });
   }, [state.trackingEvents, filterScreen, filterPriority, searchQuery]);
+
+  const mapEvents = useMemo(() =>
+    state.trackingEvents.filter(e => e.screenName === mapScreen),
+    [state.trackingEvents, mapScreen]
+  );
 
   const stats = useMemo(() => {
     const events = state.trackingEvents;
@@ -76,12 +100,40 @@ export default function AuditView() {
     setSelectedIds(new Set());
   }, [selectedIds, bulkPriority, dispatch]);
 
+  // ── Naming convention apply ────────────────────────────────
+  const handleApplyNaming = useCallback((_convention: NamingConvention) => {
+    // Naming convention is saved to localStorage in the panel itself.
+    // Future analyses will pick it up. Existing events are unaffected
+    // unless user re-analyzes — this avoids surprising renames mid-audit.
+  }, []);
+
+  // ── History restore ────────────────────────────────────────
+  const handleRestore = useCallback((entry: HistoryEntry) => {
+    dispatch({ type: 'SET_TRACKING_EVENTS', payload: entry.events });
+    dispatch({ type: 'SET_FILE_INFO', payload: { fileKey: state.fileKey, fileName: entry.fileName } });
+    dispatch({ type: 'SET_STEP', payload: 'audit' });
+  }, [dispatch, state.fileKey]);
+
   const handleExport = () => {
     dispatch({ type: 'SET_STEP', payload: 'export' });
   };
 
   return (
     <div className={styles.wrapper}>
+      {/* Panels (modals) */}
+      {showNaming && (
+        <NamingConventionPanel
+          onClose={() => setShowNaming(false)}
+          onApply={handleApplyNaming}
+        />
+      )}
+      {showHistory && (
+        <HistoryPanel
+          onClose={() => setShowHistory(false)}
+          onRestore={handleRestore}
+        />
+      )}
+
       {/* Stats bar */}
       <div className={styles.statsBar}>
         <div className={styles.statsLeft}>
@@ -118,35 +170,16 @@ export default function AuditView() {
               id="search-events"
             />
             {searchQuery && (
-              <button
-                className={styles.searchClear}
-                onClick={() => setSearchQuery('')}
-                aria-label="Clear search"
-              >
-                ×
-              </button>
+              <button className={styles.searchClear} onClick={() => setSearchQuery('')} aria-label="Clear">×</button>
             )}
           </div>
 
           <div className={styles.filters}>
-            <select
-              className="select"
-              value={filterScreen}
-              onChange={e => setFilterScreen(e.target.value)}
-              id="filter-screen"
-            >
+            <select className="select" value={filterScreen} onChange={e => setFilterScreen(e.target.value)} id="filter-screen">
               <option value="all">All Screens</option>
-              {screens.map(s => (
-                <option key={s} value={s}>{s}</option>
-              ))}
+              {screens.map(s => <option key={s} value={s}>{s}</option>)}
             </select>
-
-            <select
-              className="select"
-              value={filterPriority}
-              onChange={e => setFilterPriority(e.target.value)}
-              id="filter-priority"
-            >
+            <select className="select" value={filterPriority} onChange={e => setFilterPriority(e.target.value)} id="filter-priority">
               <option value="all">All Priorities</option>
               <option value="P0">🔴 P0</option>
               <option value="P1">🟡 P1</option>
@@ -155,70 +188,100 @@ export default function AuditView() {
           </div>
         </div>
 
-        {/* Right: export */}
-        <button className="btn btn-primary" onClick={handleExport} id="export-btn">
-          <span>📥</span>
-          Export &amp; Download
-        </button>
+        {/* Right: view toggle + panels + export */}
+        <div className={styles.toolbarRight}>
+          {/* View toggle */}
+          <div className={styles.viewToggle}>
+            <button
+              className={`${styles.viewBtn} ${viewMode === 'table' ? styles.viewBtnActive : ''}`}
+              onClick={() => setViewMode('table')}
+              id="view-table-btn"
+            >
+              📋 Table
+            </button>
+            <button
+              className={`${styles.viewBtn} ${viewMode === 'map' ? styles.viewBtnActive : ''}`}
+              onClick={() => setViewMode('map')}
+              id="view-map-btn"
+            >
+              🗺 Map
+            </button>
+          </div>
+
+          <button className="btn btn-secondary btn-sm" onClick={() => setShowNaming(true)} id="naming-btn" title="Configure naming convention">
+            ⚙️ Naming
+          </button>
+          <button className="btn btn-secondary btn-sm" onClick={() => setShowHistory(true)} id="history-btn" title="View analysis history">
+            🕘 History
+          </button>
+          <button className="btn btn-primary btn-sm" onClick={handleExport} id="export-btn">
+            📥 Export
+          </button>
+        </div>
       </div>
 
-      {/* Bulk action bar — only shown when items selected */}
+      {/* Bulk action bar */}
       {selectedIds.size > 0 && (
         <div className={styles.bulkBar}>
           <span className={styles.bulkCount}>{selectedIds.size} selected</span>
           <div className={styles.bulkActions}>
-            <select
-              className="select"
-              value={bulkPriority}
-              onChange={e => setBulkPriority(e.target.value as PriorityLevel)}
-              id="bulk-priority-select"
-            >
+            <select className="select" value={bulkPriority} onChange={e => setBulkPriority(e.target.value as PriorityLevel)} id="bulk-priority-select">
               <option value="P0">🔴 Set P0</option>
               <option value="P1">🟡 Set P1</option>
               <option value="P2">🟢 Set P2</option>
             </select>
-            <button
-              className="btn btn-secondary btn-sm"
-              onClick={handleBulkPriority}
-              id="bulk-priority-btn"
-            >
-              Apply Priority
-            </button>
-            <button
-              className={`btn btn-sm ${styles.bulkDeleteBtn}`}
-              onClick={handleBulkDelete}
-              id="bulk-delete-btn"
-            >
-              🗑 Delete Selected
-            </button>
-            <button
-              className="btn btn-ghost btn-sm"
-              onClick={() => setSelectedIds(new Set())}
-            >
-              Cancel
-            </button>
+            <button className="btn btn-secondary btn-sm" onClick={handleBulkPriority} id="bulk-priority-btn">Apply Priority</button>
+            <button className={`btn btn-sm ${styles.bulkDeleteBtn}`} onClick={handleBulkDelete} id="bulk-delete-btn">🗑 Delete Selected</button>
+            <button className="btn btn-ghost btn-sm" onClick={() => setSelectedIds(new Set())}>Cancel</button>
           </div>
         </div>
       )}
 
-      {/* Table */}
-      <TrackingTable
-        events={filteredEvents}
-        selectedIds={selectedIds}
-        isAllSelected={isAllSelected}
-        isIndeterminate={isIndeterminate}
-        onToggleSelectAll={handleToggleSelectAll}
-        onToggleSelect={handleToggleSelect}
-      />
-
-      {filteredEvents.length === 0 && (
-        <div className={styles.empty}>
-          <p>
-            {searchQuery
-              ? `No events matching "${searchQuery}".`
-              : 'No events match the current filters.'}
-          </p>
+      {/* Map view */}
+      {viewMode === 'map' && (
+        <div className={styles.mapSection}>
+          {screens.length > 1 && (
+            <div className={styles.screenTabs}>
+              {screens.map(s => (
+                <button
+                  key={s}
+                  className={`${styles.screenTab} ${mapScreen === s ? styles.screenTabActive : ''}`}
+                  onClick={() => setMapScreen(s)}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          )}
+          <ScreenshotMap
+            events={mapEvents}
+            frameName={mapScreen}
+            activeEventId={activeMapEventId}
+            onEventClick={id => {
+              setActiveMapEventId(id);
+              setViewMode('table');
+            }}
+          />
         </div>
+      )}
+
+      {/* Table view */}
+      {viewMode === 'table' && (
+        <>
+          <TrackingTable
+            events={filteredEvents}
+            selectedIds={selectedIds}
+            isAllSelected={isAllSelected}
+            isIndeterminate={isIndeterminate}
+            onToggleSelectAll={handleToggleSelectAll}
+            onToggleSelect={handleToggleSelect}
+          />
+          {filteredEvents.length === 0 && (
+            <div className={styles.empty}>
+              <p>{searchQuery ? `No events matching "${searchQuery}".` : 'No events match the current filters.'}</p>
+            </div>
+          )}
+        </>
       )}
     </div>
   );
